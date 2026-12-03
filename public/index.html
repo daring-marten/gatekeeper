@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>GateKeeper — Risk-Gated Trading Agent for Solana Prediction Markets</title>
+<style>
+  :root{
+    --bg:#0a0e14; --panel:#111722; --panel2:#0d131d; --line:#1e2a3d;
+    --txt:#e6edf3; --mut:#8b9bb4; --acc:#14f195; --acc2:#9945ff; --red:#ff5c5c; --amb:#ffb454;
+    --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif}
+  header{display:flex;align-items:center;gap:16px;padding:18px 28px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,#0d1522,#101a2c)}
+  .logo{width:40px;height:40px;border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));display:flex;align-items:center;justify-content:center;font-size:22px}
+  h1{font-size:20px;margin:0} .sub{color:var(--mut);font-size:12.5px}
+  .mode{margin-left:auto;font-family:var(--mono);font-size:12px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;color:var(--amb)}
+  .mode.live{color:var(--acc)}
+  main{padding:22px 28px;max-width:1440px;margin:0 auto}
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:18px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .stat .k{color:var(--mut);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}
+  .stat .v{font-size:24px;font-weight:650;margin-top:4px;font-family:var(--mono)}
+  .pos{color:var(--acc)} .neg{color:var(--red)}
+  .grid{display:grid;grid-template-columns:1.55fr 1fr;gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+  .card h2{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut);margin:0 0 12px}
+  table{width:100%;border-collapse:collapse;font-size:12.8px}
+  th{color:var(--mut);text-align:left;font-weight:500;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+  td{padding:7px 8px;border-bottom:1px solid #16202f;vertical-align:top}
+  .mono{font-family:var(--mono)} .r{text-align:right}
+  .chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-family:var(--mono)}
+  .chip.ok{background:#0d2b1d;color:var(--acc);border:1px solid #14532d}
+  .chip.no{background:#2b1414;color:var(--red);border:1px solid #5c1f1f}
+  .chip.yes{background:#12283d;color:#5cc8ff;border:1px solid #1d4e6e}
+  .chip.no2{background:#2a1d3d;color:#c39bff;border:1px solid #4a2d75}
+  .rule{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #16202f;font-size:12.8px}
+  .rule:last-child{border-bottom:none}
+  .dot{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none}
+  .dot.ok{background:var(--acc)} .dot.no{background:var(--red)}
+  .rule .d{color:var(--mut);font-size:11.8px}
+  .bar{height:6px;background:#16202f;border-radius:3px;position:relative;min-width:90px}
+  .bar i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--acc2)}
+  .bar b{position:absolute;top:-2px;width:2px;height:10px;background:var(--acc)}
+  canvas{width:100%;height:150px}
+  .empty{color:var(--mut);padding:14px 4px}
+  footer{color:var(--mut);font-size:12px;padding:10px 28px 26px;max-width:1440px;margin:0 auto}
+  a{color:#5cc8ff;text-decoration:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">⛨</div>
+  <div>
+    <h1>GateKeeper</h1>
+    <div class="sub">Risk-gated autonomous trading agent · pm-AMM prediction markets on Solana devnet</div>
+  </div>
+  <div class="mode" id="mode">…</div>
+</header>
+<main>
+  <div class="stats" id="stats"></div>
+  <div class="grid">
+    <div>
+      <div class="card"><h2>Opportunities — model vs market, policy verdict</h2><div id="opps"></div></div>
+      <div class="card"><h2>Open positions</h2><div id="positions"></div></div>
+      <div class="card"><h2>Trade log</h2><div id="trades"></div></div>
+    </div>
+    <div>
+      <div class="card"><h2>Policy circuits — every order must pass all</h2><div id="policy"></div></div>
+      <div class="card"><h2>Equity curve (USDC)</h2><canvas id="chart" width="640" height="150"></canvas></div>
+      <div class="card"><h2>How it works</h2>
+        <div style="font-size:13px;color:var(--mut)">
+          <p>GateKeeper scans live <b>pm-AMM</b> prediction markets, prices crypto-threshold markets with a lognormal model fed by live spot + realized volatility, and trades only when the model disagrees with the market by ≥8 points.</p>
+          <p>Every order passes through <b>nine policy circuits</b> — position caps, exposure limits, a daily-loss kill switch, cooldowns, expiry windows. One failing circuit blocks the trade. The agent cannot argue with a gate.</p>
+          <p>Venue: pm-AMM program <span class="mono">GV1FMGHR…N16y</span> on Solana devnet (mock USDC). Same program runs on mainnet.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<footer>GateKeeper · built for the Solana Perps &amp; Prediction Markets Hackathon · devnet only — mock USDC has no real value · <span id="updated"></span></footer>
+<script>
+const $ = (id) => document.getElementById(id);
+const pct = (x) => (x * 100).toFixed(1) + "%";
+const usd = (x) => "$" + Number(x).toFixed(2);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function drawChart(points) {
+  const cv = $("chart"), ctx = cv.getContext("2d");
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0, 0, W, H);
+  if (!points || points.length < 2) { ctx.fillStyle = "#8b9bb4"; ctx.fillText("collecting data…", 12, 24); return; }
+  const vals = points.map((p) => p.equityUsdc);
+  const min = Math.min(...vals), max = Math.max(...vals), span = Math.max(1e-9, max - min);
+  ctx.strokeStyle = "#14f195"; ctx.lineWidth = 2; ctx.beginPath();
+  vals.forEach((v, i) => {
+    const x = (i / (vals.length - 1)) * (W - 16) + 8;
+    const y = H - 12 - ((v - min) / span) * (H - 30);
+    i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+  });
+  ctx.stroke();
+  ctx.fillStyle = "#8b9bb4"; ctx.font = "11px monospace";
+  ctx.fillText(usd(max), 8, 14); ctx.fillText(usd(min), 8, H - 4);
+}
+
+async function refresh() {
+  let s;
+  try { s = await (await fetch("/api/state")).json(); } catch { return; }
+  if (s.error) { $("opps").innerHTML = `<div class="empty">${esc(s.error)}</div>`; return; }
+  const mode = $("mode");
+  mode.textContent = s.mode === "live" ? "● LIVE · devnet" : "● DRY-RUN · simulated fills";
+  mode.className = "mode" + (s.mode === "live" ? " live" : "");
+  $("updated").textContent = "updated " + new Date(s.updatedAt).toLocaleTimeString();
+
+  const exposure = Object.values(s.positions || {}).reduce((a, p) => a + p.costUsdc, 0);
+  const equity = (s.cashUsdc || 0) + exposure;
+  const pnl = equity - (s.bankrollUsdc || 1000);
+  $("stats").innerHTML = [
+    ["Equity", usd(equity), pnl >= 0 ? "pos" : "neg"],
+    ["Cash", usd(s.cashUsdc || 0), ""],
+    ["Exposure", usd(exposure), ""],
+    ["Daily PnL", (s.dailyPnlUsdc >= 0 ? "+" : "") + usd(s.dailyPnlUsdc || 0), s.dailyPnlUsdc >= 0 ? "pos" : "neg"],
+    ["Live markets scanned", String(s.liveMarkets ?? "—"), ""],
+  ].map(([k, v, c]) => `<div class="stat"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`).join("");
+
+  const opps = (s.opportunities || []).slice(0, 14);
+  $("opps").innerHTML = opps.length ? `<table><tr><th>Market</th><th class="r">Market</th><th class="r">Model</th><th>Edge</th><th>Side</th><th class="r">Size</th><th>Verdict</th></tr>` +
+    opps.map((o) => `<tr>
+      <td>${esc(o.name)}<div class="sub mono">${esc(o.asset)} &gt; $${o.strike} · spot $${Number(o.spot).toFixed(2)} · σ ${(o.vol * 100).toFixed(0)}%</div></td>
+      <td class="r mono">${pct(o.price)}</td><td class="r mono">${pct(o.modelProb)}</td>
+      <td><div class="bar"><i style="left:${Math.min(100, o.price * 100)}%;width:${Math.max(2, Math.abs(o.modelProb - o.price) * 100)}%"></i><b style="left:${o.modelProb * 100}%"></b></div><span class="mono">${(o.edge * 100).toFixed(1)}pts</span></td>
+      <td><span class="chip ${o.side === "yes" ? "yes" : "no2"}">${o.side.toUpperCase()}</span></td>
+      <td class="r mono">${usd(o.usdcIn)}</td>
+      <td><span class="chip ${o.allow ? "ok" : "no"}">${o.allow ? "PASS" : "BLOCKED"}</span></td></tr>`).join("") + "</table>"
+    : `<div class="empty">No parseable crypto-threshold markets right now.</div>`;
+
+  const pos = Object.entries(s.positions || {});
+  $("positions").innerHTML = pos.length ? `<table><tr><th>Market</th><th>Side</th><th class="r">Tokens</th><th class="r">Cost</th><th class="r">Entry</th></tr>` +
+    pos.map(([pda, p]) => `<tr><td>${esc(p.name)}</td><td><span class="chip ${p.side === "yes" ? "yes" : "no2"}">${p.side.toUpperCase()}</span></td><td class="r mono">${p.tokens.toFixed(2)}</td><td class="r mono">${usd(p.costUsdc)}</td><td class="r mono">${pct(p.entryPrice)}</td></tr>`).join("") + "</table>"
+    : `<div class="empty">No open positions.</div>`;
+
+  const trades = (s.trades || []).slice(-12).reverse();
+  $("trades").innerHTML = trades.length ? `<table><tr><th>Time</th><th>Type</th><th>Market</th><th class="r">Detail</th></tr>` +
+    trades.map((t) => `<tr><td class="mono">${new Date(t.ts).toLocaleTimeString()}</td><td><span class="chip ${t.type === "settle" ? (t.won ? "ok" : "no") : "yes"}">${esc(t.type)}</span></td><td>${esc(t.name)}</td><td class="r mono">${t.type === "settle" ? (t.won ? "won " + usd(t.payoutUsdc) : "lost") + " · PnL " + usd(t.pnlUsdc) : usd(t.usdcIn) + " → " + Number(t.tokensOut).toFixed(2) + " tok"}</td></tr>`).join("") + "</table>"
+    : `<div class="empty">No trades yet.</div>`;
+
+  const last = (s.decisions || [])[0];
+  const pol = s.policy || {};
+  $("policy").innerHTML = last ? last.verdicts.map((v) =>
+    `<div class="rule"><div class="dot ${v.pass ? "ok" : "no"}"></div><div><b>${esc(v.rule)}</b><div class="d">${esc(v.detail)}</div></div></div>`).join("") +
+    `<div class="d" style="margin-top:8px;color:var(--mut)">Latest decision: ${esc(last.name)} → <b>${last.allow ? "EXECUTED" : "BLOCKED"}</b></div>`
+    : `<div class="empty">Waiting for first decision…</div>`;
+
+  drawChart(s.equityCurve);
+}
+refresh(); setInterval(refresh, 15000);
+</script>
+</body>
+</html>
